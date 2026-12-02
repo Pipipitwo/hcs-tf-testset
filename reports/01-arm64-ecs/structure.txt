@@ -1,22 +1,38 @@
-PASS  [A3] 未出现应被复用的资源类型
-PASS  [A1] 只声明期望的资源类型: ['hcs_ecs_compute_instance']
-PASS  [A1] hcs_ecs_compute_instance 数量 1 (期望 1)
-PASS  [B:name] name = 'tf-ecs-skill-test-01' (期望 'tf-ecs-skill-test-01')
-PASS  [B:availability_zone] availability_zone = 'azb.dc0' (期望 'azb.dc0')
-PASS  [B:flavor_id] flavor_id = 'kc1.xlarge.2' (期望 'kc1.xlarge.2')
-PASS  [B:image_id] image_id = 'e7e6ee69-a728-4968-bbe7-498ddd060396' (期望 'e7e6ee69-a728-4968-bbe7-498ddd060396')
-PASS  [B:system_disk_size] system_disk_size = 50 (期望 50)
-PASS  [B:system_disk_type] system_disk_type = 'business_type_01' (期望 'business_type_01')
-PASS  [B:security_group_ids] security_group_ids = ['c8987f8e-d584-40e8-8bc7-6679dc84f83b'] (期望 ['c8987f8e-d584-40e8-8bc7-6679dc84f83b'])
-PASS  [A:eip_id] 未设置 eip_id
-PASS  [A:eip_type] 未设置 eip_type
-PASS  [A:fixed_ip_v4] 未设置 fixed_ip_v4
-PASS  [A:admin_pass] 未设置 admin_pass
-PASS  [A:key_pair] 未设置 key_pair
-PASS  [A:user_data] 未设置 user_data
-PASS  [B:network] network 块数量 1 (期望 1)
-PASS  [B:network[0].uuid] network[0].uuid = 'e030068c-63b0-4746-a023-55f8bc9c404e' (期望 'e030068c-63b0-4746-a023-55f8bc9c404e')
-PASS  [A:data_disks] 未声明 data_disks 块
-PASS  [A:bandwidth] 未声明 bandwidth 块
+PASS  [A1] 存在 main.tf
+PASS  [A1] 存在 provider.tf
+PASS  [A1] 存在 versions.tf
+PASS  [A1] 存在 outputs.tf
+PASS  [A1] 存在 Modules/CreateECS/main.tf
+PASS  [A1] 存在 Modules/CreateECS/variables.tf
+PASS  [A1] 存在 Modules/CreateECS/outputs.tf
+PASS  [A1] 存在 Modules/CreateECS/versions.tf
+PASS  [A2] 未重复创建应复用的资源
+PASS  [A3] 根模块调用: ['ecs']，与期望一致
+PASS  [B:ecs.source] module.ecs.source = './Modules/CreateECS' (期望 './Modules/CreateECS')
+PASS  [B:ecs.instance] module.ecs.instance = {availability_zone='azb.dc0', flavor_id='kc1.xlarge.2', image_id='e7e6ee69-a728-4968-bbe7-498ddd060396', name='tf-ecs-skill-test-01', security_group_id='c8987f8e-d584-40e8-8bc7-6679dc84f83b', subnet_id='e030068c-63b0-4746-a023-55f8bc9c404e', system_disk_size=50, system_disk_type='business_type_01'} (期望 {availability_zone='azb.dc0', flavor_id='kc1.xlarge.2', image_id='e7e6ee69-a728-4968-bbe7-498ddd060396', name='tf-ecs-skill-test-01', security_group_id='c8987f8e-d584-40e8-8bc7-6679dc84f83b', subnet_id='e030068c-63b0-4746-a023-55f8bc9c404e', system_disk_size=50, system_disk_type='business_type_01'})
+PASS  [C:hcs_ecs_compute_instance.this] Modules/CreateECS 声明了 hcs_ecs_compute_instance.this
+PASS  [C:hcs_ecs_compute_instance.this.name] name = ${var.instance.name} (期望 ${var.instance.name})
+PASS  [C:hcs_ecs_compute_instance.this.availability_zone] availability_zone = ${var.instance.availability_zone} (期望 ${var.instance.availability_zone})
+PASS  [C:hcs_ecs_compute_instance.this.flavor_id] flavor_id = ${var.instance.flavor_id} (期望 ${var.instance.flavor_id})
+PASS  [C:hcs_ecs_compute_instance.this.image_id] image_id = ${var.instance.image_id} (期望 ${var.instance.image_id})
+PASS  [C:hcs_ecs_compute_instance.this.system_disk_size] system_disk_size = ${var.instance.system_disk_size} (期望 ${var.instance.system_disk_size})
+PASS  [C:hcs_ecs_compute_instance.this.system_disk_type] system_disk_type = ${var.instance.system_disk_type} (期望 ${var.instance.system_disk_type})
+PASS  [C:hcs_ecs_compute_instance.this.security_group_ids] security_group_ids = [${var.instance.security_group_id}] (期望 [${var.instance.security_group_id}])
+PASS  [C:hcs_ecs_compute_instance.this!eip_id] 未设置 eip_id
+PASS  [C:hcs_ecs_compute_instance.this!eip_type] 未设置 eip_type
+PASS  [C:hcs_ecs_compute_instance.this!fixed_ip_v4] 未设置 fixed_ip_v4
+PASS  [C:hcs_ecs_compute_instance.this!admin_pass] 未设置 admin_pass
+PASS  [C:hcs_ecs_compute_instance.this!key_pair] 未设置 key_pair
+PASS  [C:hcs_ecs_compute_instance.this!user_data] 未设置 user_data
+PASS  [C:hcs_ecs_compute_instance.this.network] network 块数量 1 (期望 1)
+PASS  [C:hcs_ecs_compute_instance.this.network[0].uuid] network[0].uuid = ${var.instance.subnet_id} (期望 ${var.instance.subnet_id})
+PASS  [C:hcs_ecs_compute_instance.this!data_disks] 未声明 data_disks 块
+PASS  [C:hcs_ecs_compute_instance.this!bandwidth] 未声明 bandwidth 块
+PASS  [C:output.ecs_id] 声明 output ecs_id
+PASS  [C:output.ecs_id.value] output.ecs_id 转发 module.ecs.ecs_id（实际 ${module.ecs.ecs_id}）
+PASS  [C:output.ecs_name] 声明 output ecs_name
+PASS  [C:output.ecs_name.value] output.ecs_name 转发 module.ecs.ecs_name（实际 ${module.ecs.ecs_name}）
+PASS  [C:output.private_ipv4] 声明 output private_ipv4
+PASS  [C:output.private_ipv4.value] output.private_ipv4 转发 module.ecs.private_ipv4（实际 ${module.ecs.private_ipv4}）
 
-20/20 通过
+36/36 通过

@@ -1,3 +1,4 @@
 Terraform v1.17.1
 on darwin_arm64
++ provider local/huaweicloud/hcs v2.4.29
 

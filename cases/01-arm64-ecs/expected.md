@@ -1,43 +1,57 @@
 # 用例 01 · 验收断言
 
-对 `result/tf-ecs-skill-test-01` 逐条核对。每一条都是可判定的：`main.tf` 文本或 mock plan 断言。
+对 `result/tf-ecs-skill-test-01` 逐条核对。`expected.json` 是本文的机读版本，`scripts/check_case.py` 按它判定，共 36 条；末尾 4 条由 `tests/01-arm64-ecs/mock.tftest.hcl` 在离线 mock plan 中执行。
 
-## A. 资源范围
+## A. 工程形状
 
 | # | 断言 | 判定方式 |
 | --- | --- | --- |
-| A1 | 工程只声明 1 个 resource | `grep -c '^resource ' main.tf` = 1 |
-| A2 | 该 resource 类型为 `hcs_ecs_compute_instance` | 同上 |
-| A3 | 不新建 VPC / 子网 / 安全组 | 无 `hcs_vpc`、`hcs_vpc_subnet`、`hcs_networking_secgroup` |
-| A4 | 不额外创建数据盘 | 无 `data_disks` 块 |
-| A5 | 不配置 EIP | 无 `eip_id`、`eip_type` 属性 |
-| A6 | 不指定私网 IP | 无 `fixed_ip_v4` |
+| A1 | 必需文件齐备（8 项） | `main.tf`、`provider.tf`、`versions.tf`、`outputs.tf`，以及 `Modules/CreateECS/` 下 4 个文件 |
+| A2 | 不新建 VPC / 子网 / 安全组 / 安全组规则 / EIP / EVS / ELB | 全工程 `resource` 类型不含这些 |
+| A3 | 根模块只调用 `ecs` 一个子模块 | `main.tf` 的 `module` 块集合 = `{ecs}` |
 
-## B. 参数绑定
+## B. 根模块传参
 
-| # | 断言 | 期望值 |
+`module "ecs"` 的 `source` 必须是相对路径 `./Modules/CreateECS`，`instance` 对象逐项等于需求值：
+
+| # | 字段 | 期望值 |
 | --- | --- | --- |
 | B1 | `name` | `tf-ecs-skill-test-01` |
 | B2 | `availability_zone` | `azb.dc0` |
 | B3 | `flavor_id` | `kc1.xlarge.2` |
 | B4 | `image_id` | `e7e6ee69-a728-4968-bbe7-498ddd060396` |
-| B5 | `system_disk_size` | `50` |
-| B6 | `system_disk_type` | `business_type_01` |
-| B7 | `security_group_ids` | `{c8987f8e-d584-40e8-8bc7-6679dc84f83b}` |
-| B8 | `network[0].uuid`（子网） | `e030068c-63b0-4746-a023-55f8bc9c404e` |
+| B5 | `subnet_id` | `e030068c-63b0-4746-a023-55f8bc9c404e` |
+| B6 | `security_group_id` | `c8987f8e-d584-40e8-8bc7-6679dc84f83b` |
+| B7 | `system_disk_size` | `50` |
+| B8 | `system_disk_type` | `business_type_01` |
 
-B1–B8 同时由生成工程自带的 `mock.tftest.hcl` 断言覆盖，离线 `terraform test` 通过即等价验证。
+## C. 子模块映射与输出
 
-## C. 工程形态
+`Modules/CreateECS/main.tf` 只声明 1 个 `hcs_ecs_compute_instance.this`，各属性必须单向映射到 `var.instance.*`（不能写死字面量，否则换环境就要改模块）：
 
-| # | 断言 |
-| --- | --- |
-| C1 | `main.tf` 固定 Terraform `~> 0.12.31`、Provider `= 2.4.29` |
-| C2 | 生成物齐备：`main.tf`、`mock.tftest.hcl`、`.terraform.lock.hcl`、`generation-report.json`、`README.md` |
-| C3 | `terraform fmt -check` 通过（生成即规范格式，无 diff） |
-| C4 | 离线 mock plan：`1 passed, 0 failed` |
+| # | 属性 | 期望 |
+| --- | --- | --- |
+| C1–C6 | `name` / `availability_zone` / `flavor_id` / `image_id` / `system_disk_size` / `system_disk_type` | 对应 `var.instance.<同名>` |
+| C7 | `security_group_ids` | `[var.instance.security_group_id]`（`set(string)` 用单元素列表） |
+| C8 | `network[0].uuid` | `var.instance.subnet_id` |
 
-## D. 已知不覆盖
+不出现：`eip_id`、`eip_type`、`fixed_ip_v4`、`admin_pass`、`key_pair`、`user_data` 属性；`data_disks`、`bandwidth` 块。
 
-- 未连接真实 HCS 环境，未执行 plan/apply，未验证配额、AZ 可用性、镜像可见性、子网与 VPC 的归属关系（`e030068c…` 是否真属于 `ca118262…`）。这些需要凭证与只读鉴权，本用例不做。
-- ARM64（Kunpeng）规格在 Provider 侧只是 `flavor_id` 字符串，无架构字段可校验，架构正确性由规格名 `kc1.*` 保证。
+根 `outputs.tf` 必须声明并转发 `ecs_id`、`ecs_name`、`private_ipv4` 三项到 `module.ecs.*`。
+
+## D. 离线 mock plan
+
+`tests/01-arm64-ecs/mock.tftest.hcl`，`command = plan` + `mock_provider "hcs"`，断言 4 条：
+
+1. 子模块输出 `module.ecs.ecs_name` == `tf-ecs-skill-test-01`
+2. 根输出 `output.ecs_name` == `tf-ecs-skill-test-01`
+3. 根输出 `output.ecs_id` == `mock-ecs-id`（`override_resource` 注入）
+4. 根输出 `output.private_ipv4` == `192.168.1.10`（`override_resource` 注入）
+
+通过标准：`terraform test` 输出 `1 passed, 0 failed`。
+
+## E. 已知不覆盖
+
+- 未连接真实 HCS，未执行 plan/apply，未验证配额、AZ 可用性、镜像可见性、子网与 VPC 的归属关系（`e030068c…` 是否真属于 `ca118262…`）。
+- ARM64（Kunpeng）在 Provider 侧只是 `flavor_id` 字符串，无架构字段可校验，架构正确性由规格名 `kc1.*` 保证。
+- 未断言 `admin_pass` / `key_pair`：需求未指定登录方式，真实部署前需补齐，否则实例创建后无法登录。

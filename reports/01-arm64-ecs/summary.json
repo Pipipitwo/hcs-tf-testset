@@ -14,8 +14,8 @@
     "failed": 0
   },
   "structure": {
-    "passed": 20,
-    "total": 20
+    "passed": 36,
+    "total": 36
   },
   "terraform_version": "1.17.1"
 }

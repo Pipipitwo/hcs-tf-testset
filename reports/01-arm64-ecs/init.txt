@@ -1,12 +1,14 @@
+Initializing modules...
+- ecs in Modules/CreateECS
+
 Initializing provider plugins...
 - Finding huaweicloud/hcs versions matching "2.4.29"...
 - Installing huaweicloud/hcs v2.4.29...
 - Installed huaweicloud/hcs v2.4.29 (unauthenticated)
 
-Terraform has created a lock file .terraform.lock.hcl to record the provider
-selections it made above. Include this file in your version control repository
-so that Terraform can guarantee to make the same selections by default when
-you run "terraform init" in the future.
+Terraform has made some changes to the provider dependency selections recorded
+in the .terraform.lock.hcl file. Review those changes and commit them to your
+version control system if they represent changes you intended to make.
 
 
 Warning: Incomplete lock file information for providers

@@ -27,7 +27,7 @@ mkdir -p "$out"
 
 tmp=$(mktemp -d)
 cleanup() {
-  if [ -n "${mirror_rc:-}" ]; then rm -rf "$mirror_rc"; fi
+  if [ -n "${mirror_dir:-}" ]; then rm -rf "$mirror_dir"; fi
   rm -rf "$tmp"
 }
 trap cleanup EXIT
@@ -54,12 +54,31 @@ else
   status=1
 fi
 
-# 2. 复制工程并适配 Terraform 1.x 声明
-cp "$project"/*.tf "$tmp"/
-find "$project" -maxdepth 2 -name '*.tftest.hcl' -exec cp {} "$tmp"/ \;
-python3 "$root/scripts/adapt_project.py" "$tmp" > /dev/null
+# 2. 复制工程到临时目录，剔除缓存；把 Provider 来源改写成本机可解析的形式
+cp -R "$project"/. "$tmp"/
+rm -rf "$tmp/.terraform" "$tmp/.DS_Store"
+find "$tmp" -name '.DS_Store' -delete
+python3 - "$tmp" <<'PY'
+import os, sys
+root = sys.argv[1]
+for base, _dirs, files in os.walk(root):
+    for name in files:
+        if not name.endswith(".tf"):
+            continue
+        path = os.path.join(base, name)
+        text = open(path, encoding="utf-8").read()
+        fixed = text.replace('source  = "local/huaweicloud/hcs"', 'source  = "huaweicloud/hcs"')
+        fixed = fixed.replace('source = "local/huaweicloud/hcs"', 'source = "huaweicloud/hcs"')
+        if fixed != text:
+            open(path, "w", encoding="utf-8").write(fixed)
+PY
 
-# 3. 可选：用本地 Provider 目录搭一个 filesystem mirror
+# 3. 挂上本用例的 mock 测试
+if [ -d "$root/tests/$case_name" ]; then
+  cp "$root/tests/$case_name"/*.tftest.hcl "$tmp"/
+fi
+
+# 4. 可选：用本地 Provider 目录搭 filesystem mirror
 if [ -n "${HCS_PROVIDER_DIR:-}" ]; then
   uname_s=$(uname -s | tr '[:upper:]' '[:lower:]')
   uname_m=$(uname -m)
@@ -74,43 +93,44 @@ if [ -n "${HCS_PROVIDER_DIR:-}" ]; then
     *) echo "不支持的系统 $uname_s" >&2; exit 2 ;;
   esac
   platform="${goos}_${goarch}"
-  mirror_rc="$tmp/tf-mirror"
-  mkdir -p "$mirror_rc/registry.terraform.io/huaweicloud/hcs/2.4.29"
-  ln -sfn "$HCS_PROVIDER_DIR" "$mirror_rc/registry.terraform.io/huaweicloud/hcs/2.4.29/$platform"
-  cat > "$mirror_rc/terraform.tfrc" <<EOF
+  mirror_dir="$tmp/tf-mirror"
+  mkdir -p "$mirror_dir/registry.terraform.io/huaweicloud/hcs/2.4.29"
+  ln -sfn "$HCS_PROVIDER_DIR" "$mirror_dir/registry.terraform.io/huaweicloud/hcs/2.4.29/$platform"
+  cat > "$mirror_dir/terraform.tfrc" <<EOF
 provider_installation {
   filesystem_mirror {
-    path    = "$mirror_rc"
+    path    = "$mirror_dir"
     include = ["registry.terraform.io/huaweicloud/hcs"]
   }
 }
 EOF
-  export TF_CLI_CONFIG_FILE="$mirror_rc/terraform.tfrc"
+  export TF_CLI_CONFIG_FILE="$mirror_dir/terraform.tfrc"
 fi
 
 export TF_IN_AUTOMATION=1
 cd "$tmp"
 
-"$TERRAFORM" version > "$out/terraform-version.txt" 2>&1 || true
-
 echo "== Terraform 阶段 =="
-run_stage "fmt -check" "$out/fmt.txt"      "$TERRAFORM" fmt -check -recursive -diff -no-color
-run_stage "init"        "$out/init.txt"     "$TERRAFORM" init -backend=false -input=false -no-color
-run_stage "validate"    "$out/validate.json" "$TERRAFORM" validate -json
-run_stage "test"        "$out/test.jsonl"   "$TERRAFORM" test -json -no-color
+"$TERRAFORM" version > "$out/terraform-version.txt" 2>&1 || true
+run_stage "fmt -check" "$out/fmt.txt"       "$TERRAFORM" fmt -check -recursive -diff -no-color
+run_stage "init"       "$out/init.txt"      "$TERRAFORM" init -backend=false -input=false -no-color
+run_stage "validate"   "$out/validate.json" "$TERRAFORM" validate -json
+run_stage "test"       "$out/test.jsonl"    "$TERRAFORM" test -json -no-color
 
-# 4. 汇总
+# 5. 汇总
 python3 - "$out" "$case_name" "$project" <<'PY'
 import json, os, re, sys
 out, case_name, project = sys.argv[1], sys.argv[2], sys.argv[3]
 summary = {"case": case_name, "project": os.path.basename(project.rstrip("/")),
            "status": "passed", "fmt": None, "validate": None, "test": None}
+
 fmt_path = os.path.join(out, "fmt.txt")
 if os.path.exists(fmt_path):
     clean = os.path.getsize(fmt_path) == 0
     summary["fmt"] = {"check": "passed" if clean else "diff-pending"}
     if not clean:
         summary["status"] = "failed"
+
 vpath = os.path.join(out, "validate.json")
 if os.path.exists(vpath):
     try:
@@ -118,6 +138,7 @@ if os.path.exists(vpath):
         summary["validate"] = {"valid": data.get("valid"), "errors": data.get("error_count")}
     except Exception:
         summary["validate"] = {"valid": None, "errors": None}
+
 tpath = os.path.join(out, "test.jsonl")
 passed = failed = 0
 if os.path.exists(tpath):
@@ -130,27 +151,29 @@ if os.path.exists(tpath):
         except Exception:
             continue
         if event.get("type") == "test_summary":
-            summary_block = event.get("test_summary", {})
-            passed = summary_block.get("passed", 0)
-            failed = summary_block.get("failed", 0) + summary_block.get("errored", 0)
+            block = event.get("test_summary", {})
+            passed = block.get("passed", 0)
+            failed = block.get("failed", 0) + block.get("errored", 0)
 summary["test"] = {"passed": passed, "failed": failed}
+
 st = os.path.join(out, "structure.txt")
 if os.path.exists(st):
     tail = open(st, encoding="utf-8", errors="replace").read().strip().splitlines()[-1]
     match = re.search(r"(\d+)/(\d+)", tail)
     if match:
         summary["structure"] = {"passed": int(match.group(1)), "total": int(match.group(2))}
+
 ver = os.path.join(out, "terraform-version.txt")
 if os.path.exists(ver):
     match = re.search(r"Terraform v(\S+)", open(ver, encoding="utf-8", errors="replace").read())
     if match:
         summary["terraform_version"] = match.group(1)
+
 if summary["validate"] and summary["validate"].get("valid") is not True:
     summary["status"] = "failed"
-if summary["test"] and summary["test"]["failed"]:
+if not summary["test"] or summary["test"]["passed"] == 0 or summary["test"]["failed"]:
     summary["status"] = "failed"
-if not summary["test"] or summary["test"]["passed"] == 0:
-    summary["status"] = "failed"
+
 with open(os.path.join(out, "summary.json"), "w", encoding="utf-8") as handle:
     json.dump(summary, handle, ensure_ascii=False, indent=2)
     handle.write("\n")

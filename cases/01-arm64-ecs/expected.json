@@ -1,40 +1,91 @@
 {
   "project": "tf-ecs-skill-test-01",
-  "resources": {
-    "hcs_ecs_compute_instance": {
-      "count": 1,
-      "attributes": {
-        "name": "tf-ecs-skill-test-01",
-        "availability_zone": "azb.dc0",
-        "flavor_id": "kc1.xlarge.2",
-        "image_id": "e7e6ee69-a728-4968-bbe7-498ddd060396",
-        "system_disk_size": 50,
-        "system_disk_type": "business_type_01",
-        "security_group_ids": [
-          "c8987f8e-d584-40e8-8bc7-6679dc84f83b"
-        ]
-      },
-      "absent_attributes": [
-        "eip_id",
-        "eip_type",
-        "fixed_ip_v4",
-        "admin_pass",
-        "key_pair",
-        "user_data"
-      ],
-      "blocks": {
-        "network": [
-          {
-            "uuid": "e030068c-63b0-4746-a023-55f8bc9c404e"
-          }
-        ]
-      },
-      "absent_blocks": [
-        "data_disks",
-        "bandwidth"
-      ]
+  "root_modules": {
+    "ecs": {
+      "source": "./Modules/CreateECS",
+      "arguments": {
+        "instance": {
+          "name": "tf-ecs-skill-test-01",
+          "availability_zone": "azb.dc0",
+          "flavor_id": "kc1.xlarge.2",
+          "image_id": "e7e6ee69-a728-4968-bbe7-498ddd060396",
+          "subnet_id": "e030068c-63b0-4746-a023-55f8bc9c404e",
+          "security_group_id": "c8987f8e-d584-40e8-8bc7-6679dc84f83b",
+          "system_disk_size": 50,
+          "system_disk_type": "business_type_01"
+        }
+      }
     }
   },
+  "submodules": {
+    "Modules/CreateECS": {
+      "resources": {
+        "hcs_ecs_compute_instance.this": {
+          "attributes": {
+            "name": {
+              "expr": "var.instance.name"
+            },
+            "availability_zone": {
+              "expr": "var.instance.availability_zone"
+            },
+            "flavor_id": {
+              "expr": "var.instance.flavor_id"
+            },
+            "image_id": {
+              "expr": "var.instance.image_id"
+            },
+            "system_disk_size": {
+              "expr": "var.instance.system_disk_size"
+            },
+            "system_disk_type": {
+              "expr": "var.instance.system_disk_type"
+            },
+            "security_group_ids": [
+              {
+                "expr": "var.instance.security_group_id"
+              }
+            ]
+          },
+          "blocks": {
+            "network": [
+              {
+                "uuid": {
+                  "expr": "var.instance.subnet_id"
+                }
+              }
+            ]
+          },
+          "absent_attributes": [
+            "eip_id",
+            "eip_type",
+            "fixed_ip_v4",
+            "admin_pass",
+            "key_pair",
+            "user_data"
+          ],
+          "absent_blocks": [
+            "data_disks",
+            "bandwidth"
+          ]
+        }
+      }
+    }
+  },
+  "outputs": [
+    "ecs_id",
+    "ecs_name",
+    "private_ipv4"
+  ],
+  "required_files": [
+    "main.tf",
+    "provider.tf",
+    "versions.tf",
+    "outputs.tf",
+    "Modules/CreateECS/main.tf",
+    "Modules/CreateECS/variables.tf",
+    "Modules/CreateECS/outputs.tf",
+    "Modules/CreateECS/versions.tf"
+  ],
   "forbidden_resource_types": [
     "hcs_vpc",
     "hcs_vpc_subnet",
