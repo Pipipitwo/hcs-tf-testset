@@ -54,24 +54,10 @@ else
   status=1
 fi
 
-# 2. 复制工程到临时目录，剔除缓存；把 Provider 来源改写成本机可解析的形式
+# 2. 复制工程到临时目录，剔除缓存
 cp -R "$project"/. "$tmp"/
 rm -rf "$tmp/.terraform" "$tmp/.DS_Store"
 find "$tmp" -name '.DS_Store' -delete
-python3 - "$tmp" <<'PY'
-import os, sys
-root = sys.argv[1]
-for base, _dirs, files in os.walk(root):
-    for name in files:
-        if not name.endswith(".tf"):
-            continue
-        path = os.path.join(base, name)
-        text = open(path, encoding="utf-8").read()
-        fixed = text.replace('source  = "local/huaweicloud/hcs"', 'source  = "huaweicloud/hcs"')
-        fixed = fixed.replace('source = "local/huaweicloud/hcs"', 'source = "huaweicloud/hcs"')
-        if fixed != text:
-            open(path, "w", encoding="utf-8").write(fixed)
-PY
 
 # 3. 挂上本用例的 mock 测试
 if [ -d "$root/tests/$case_name" ]; then
@@ -92,6 +78,23 @@ if [ -n "${HCS_PROVIDER_DIR:-}" ]; then
     linux) goos=linux ;;
     *) echo "不支持的系统 $uname_s" >&2; exit 2 ;;
   esac
+  # 工程按生成环境约定使用本地镜像源 local/huaweicloud/hcs。本机若只提供官方源
+  # 镜像，则在临时副本里改写为 huaweicloud/hcs；仓库产物保持原样。
+  python3 - "$tmp" <<'PY'
+import os, sys
+root = sys.argv[1]
+for base, _dirs, files in os.walk(root):
+    for name in files:
+        if not name.endswith(".tf"):
+            continue
+        path = os.path.join(base, name)
+        text = open(path, encoding="utf-8").read()
+        fixed = text.replace('source  = "local/huaweicloud/hcs"', 'source  = "huaweicloud/hcs"')
+        fixed = fixed.replace('source = "local/huaweicloud/hcs"', 'source = "huaweicloud/hcs"')
+        if fixed != text:
+            open(path, "w", encoding="utf-8").write(fixed)
+PY
+
   platform="${goos}_${goarch}"
   mirror_dir="$tmp/tf-mirror"
   mkdir -p "$mirror_dir/registry.terraform.io/huaweicloud/hcs/2.4.29"
