@@ -1,0 +1,22 @@
+PASS  [A3] 未出现应被复用的资源类型
+PASS  [A1] 只声明期望的资源类型: ['hcs_ecs_compute_instance']
+PASS  [A1] hcs_ecs_compute_instance 数量 1 (期望 1)
+PASS  [B:name] name = 'tf-ecs-skill-test-01' (期望 'tf-ecs-skill-test-01')
+PASS  [B:availability_zone] availability_zone = 'azb.dc0' (期望 'azb.dc0')
+PASS  [B:flavor_id] flavor_id = 'kc1.xlarge.2' (期望 'kc1.xlarge.2')
+PASS  [B:image_id] image_id = 'e7e6ee69-a728-4968-bbe7-498ddd060396' (期望 'e7e6ee69-a728-4968-bbe7-498ddd060396')
+PASS  [B:system_disk_size] system_disk_size = 50 (期望 50)
+PASS  [B:system_disk_type] system_disk_type = 'business_type_01' (期望 'business_type_01')
+PASS  [B:security_group_ids] security_group_ids = ['c8987f8e-d584-40e8-8bc7-6679dc84f83b'] (期望 ['c8987f8e-d584-40e8-8bc7-6679dc84f83b'])
+PASS  [A:eip_id] 未设置 eip_id
+PASS  [A:eip_type] 未设置 eip_type
+PASS  [A:fixed_ip_v4] 未设置 fixed_ip_v4
+PASS  [A:admin_pass] 未设置 admin_pass
+PASS  [A:key_pair] 未设置 key_pair
+PASS  [A:user_data] 未设置 user_data
+PASS  [B:network] network 块数量 1 (期望 1)
+PASS  [B:network[0].uuid] network[0].uuid = 'e030068c-63b0-4746-a023-55f8bc9c404e' (期望 'e030068c-63b0-4746-a023-55f8bc9c404e')
+PASS  [A:data_disks] 未声明 data_disks 块
+PASS  [A:bandwidth] 未声明 bandwidth 块
+
+20/20 通过

@@ -1,0 +1,14 @@
+# macOS
+.DS_Store
+
+# Terraform 本地缓存与状态，不入库
+.terraform/
+.terraform.tfstate.lock.info
+*.tfstate
+*.tfstate.*
+crash.log
+crash.*.log
+*runs/
+
+# 临时文件
+*.tmp

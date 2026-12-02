@@ -1,0 +1,21 @@
+{
+  "case": "01-arm64-ecs",
+  "project": "tf-ecs-skill-test-01",
+  "status": "passed",
+  "fmt": {
+    "check": "passed"
+  },
+  "validate": {
+    "valid": true,
+    "errors": 0
+  },
+  "test": {
+    "passed": 1,
+    "failed": 0
+  },
+  "structure": {
+    "passed": 20,
+    "total": 20
+  },
+  "terraform_version": "1.17.1"
+}
